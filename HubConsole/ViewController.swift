@@ -18,12 +18,27 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
         view.addSubview(webView)
         if let saved = UserDefaults.standard.string(forKey: urlKey), let url = URL(string: saved) {
             webView.load(URLRequest(url: url))
-        } else {
-            promptForURL()
         }
+        // Prompt in viewDidAppear: presenting in viewDidLoad fails (view not in window yet) -> white screen.
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(showMenu))
         longPress.numberOfTouchesRequired = 2
         view.addGestureRecognizer(longPress)
+    }
+
+    private var prompted = false
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !prompted && UserDefaults.standard.string(forKey: urlKey) == nil {
+            prompted = true
+            promptForURL()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let alert = UIAlertController(title: "加载失败", message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "重试", style: .default) { _ in webView.reload() })
+        alert.addAction(UIAlertAction(title: "更换链接", style: .default) { _ in self.promptForURL() })
+        present(alert, animated: true)
     }
 
     private func promptForURL() {
